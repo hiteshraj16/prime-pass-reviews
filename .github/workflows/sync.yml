@@ -1,0 +1,31 @@
+name: Sync Google reviews
+
+on:
+  schedule:
+    - cron: '17 2 * * *'   # daily 02:17 UTC
+  workflow_dispatch:        # manual "Run workflow" button
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node scrape.mjs
+        env:
+          PLACE_URL: ${{ vars.PLACE_URL }}
+          MAX_REVIEWS: ${{ vars.MAX_REVIEWS || '20' }}
+          MIN_RATING: ${{ vars.MIN_RATING || '4' }}
+      - name: Commit if changed
+        run: |
+          git config user.name "reviews-bot"
+          git config user.email "reviews-bot@users.noreply.github.com"
+          git add docs/reviews.json
+          git diff --cached --quiet || (git commit -m "Update reviews" && git push)
